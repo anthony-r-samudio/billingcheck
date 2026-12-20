@@ -1,0 +1,9 @@
+images/dashboard-overview.png
+*.csv
+*.xlsx
+*.zip
+*.py
+.env
+.env.*
+__pycache__/
+.vscode/
