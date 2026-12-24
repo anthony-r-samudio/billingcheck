@@ -12,6 +12,17 @@ A Python application that identifies discrepancies between technician reports an
 
 ---
 
+## Project highlights
+
+| | Offline reconciliation engine v0.5.0 | Workflow automation prototype |
+|---|---|---|
+| Technology | Python standard library | FastAPI, Docker and n8n |
+| Review output | Interactive HTML dashboard | Browser-based CSV uploads and automated Excel report delivery |
+| Synthetic validation | 10,000 jobs in 248 ms median; 500-job controlled validation | 11 automated tests passed during Docker image build (owner-supplied logs); 18 original exceptions reduced to 17 after correction |
+
+See the [Workflow automation case study](#workflow-automation-case-study) for the
+integration architecture, synthetic results and validation limits.
+
 ## Product preview
 
 ![BillingCheck dashboard](images/dashboard-v050.png)
@@ -165,6 +176,67 @@ The controlled 500-job validation produced
 zero observed false positives and false negatives
 against predefined expectations.
 
+## Workflow automation case study
+
+A reviewer can upload work orders, technician reports and invoices through a
+browser and receive an Excel workbook identifying missing invoices and billing
+differences for investigation.
+
+This is a separate **synthetic automation prototype**, not the offline v0.5.0
+engine or its benchmarked implementation. It connects CSV reconciliation to an
+HTTP API and an automated Excel review report. The 10,000-job performance results
+above apply only to the offline engine; the API has no published performance benchmark.
+
+### Integration and implementation
+
+```mermaid
+flowchart TD
+    A["Browser CSV upload through n8n"] --> B["HTTP multipart to Docker-hosted FastAPI and Uvicorn"]
+    B --> C["CSV reconciliation"]
+    C --> D["openpyxl Excel workbook"]
+    D --> E["n8n download for human review"]
+```
+
+- **Runtime:** Python 3.14, FastAPI and Uvicorn; a Docker image packages the
+  API and Excel reporting service.
+- **Input and logic:** three HTTP multipart CSV uploads contain work orders,
+  technician reports and invoices. The API validates the files, selects
+  completed hourly jobs older than 14 days, and reconciles posted amounts
+  using decimal arithmetic. Flags require human review and do not establish debt.
+- **Automation:** an n8n form sends the files to `POST /report` and returns
+  the XLSX response as a binary download. The earlier JSON review workflow
+  used JavaScript; the Excel branch removes that JSON-specific node because
+  `POST /report` returns a file.
+- **Reporting:** openpyxl generates **Executive Summary**, **Exceptions** and
+  **Data Quality** worksheets. The exception queue includes review status and
+  notes for the reviewer’s saved copy; rerunning does not preserve those edits.
+- **Integration surfaces:** a local PowerShell `curl.exe` example exercises
+  multipart upload, while the Dockerfile defines a Python 3.14 container and
+  runs the automated tests during image build. These provide Windows and
+  container paths for cross-environment validation.
+
+### Synthetic change test
+
+The sample contains 100 work orders, of which 84 meet the eligibility rule.
+Only invoice `D001` changes between the two input sets: materials increase
+from CHF 0 to CHF 115.
+
+| Result | Original invoices | Corrected invoices |
+|---|---:|---:|
+| Matched | 66 | 67 |
+| Missing invoices | 9 | 9 |
+| Differences | 9 | 8 |
+| Flagged for review | 18 | 17 |
+| Source issues | 0 | 0 |
+
+`W001` leaves the review list after the correction. The other 17 exception
+records remain identical. The project owner supplied successful Docker build
+logs showing 11 passing automated tests, successful n8n execution screenshots
+and both generated Excel workbooks. The available test files contain 11 test
+cases, and the source and synthetic sample files support the counts above.
+Complete runtime reproduction requires API, reporting implementation and n8n
+workflow files outside this portfolio repository.
+
 ## Privacy and design principles
 
 - Local data processing
@@ -183,7 +255,9 @@ reviewed failure cases and maintained the
 version-controlled release process.
 
 Development included AI-assisted code generation,
-technical analysis and debugging.
+technical analysis and debugging, including for the automation prototype.
+I retained responsibility for requirements, integration decisions, validation
+and review of the resulting documentation.
 
 ## Current status
 
@@ -196,6 +270,10 @@ Independent customer evaluation, production
 compatibility and financial impact remain
 unverified.
 
+The workflow automation integration is a separate local prototype validated
+with synthetic inputs. Its production readiness, customer performance and
+financial impact remain unverified.
+
 ## Skills demonstrated
 
 - Requirements analysis
@@ -206,6 +284,12 @@ unverified.
 - Regression testing
 - Failure-mode analysis
 - Interactive reporting
+- REST API development
+- Docker containerization
+- Workflow orchestration with n8n
+- HTTP integration
+- Automated Excel reporting
+- Cross-environment validation
 - Technical documentation
 - Git release management
 
